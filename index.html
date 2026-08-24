@@ -439,7 +439,8 @@
 
   .icon-btn svg { width: 13px; height: 13px; }
   .icon-btn:hover { background: var(--card2); color: var(--text); border-color: var(--border2); }
-  .icon-btn.del:hover { background: var(--red-bg); color: var(--red); border-color: rgba(240,90,90,0.3); }
+  .icon-btn.del:hover  { background: var(--red-bg);    color: var(--red);    border-color: rgba(240,90,90,0.3); }
+  .icon-btn.edit:hover { background: var(--accent-bg); color: var(--accent); border-color: rgba(79,127,255,0.3); }
 
   /* ── EMPTY ── */
   .empty-state {
@@ -657,8 +658,21 @@
     .table-header { flex-direction: column; align-items: flex-start; gap: 12px; }
   }
 </style>
+
 </head>
 <body>
+
+<!-- Loading bar -->
+<div id="loading-bar" style="display:none;position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent-bg);z-index:9999;align-items:center;justify-content:center;">
+  <div style="height:3px;width:40%;background:var(--accent);animation:loadSlide 1s ease infinite;"></div>
+</div>
+<style>
+@keyframes loadSlide{
+  0%{margin-right:100%}
+  50%{margin-right:0%;margin-left:0%}
+  100%{margin-left:100%}
+}
+</style>
 
 <div class="layout">
 
@@ -859,6 +873,56 @@
   </div>
 </div>
 
+<!-- EDIT MODAL -->
+<div class="overlay" id="modal-edit" onclick="if(event.target===this)closeEdit()">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>تعديل بيانات الموظف</h2>
+      <button class="close-btn" onclick="closeEdit()">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M5 5l10 10M15 5L5 15"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field">
+          <label>رقم الموظف</label>
+          <input id="e-id" type="text" placeholder="مثال: 1042">
+        </div>
+        <div class="field">
+          <label>الاسم الكامل</label>
+          <input id="e-name" type="text" placeholder="اسم الموظف">
+        </div>
+        <div class="field">
+          <label>المخالفة</label>
+          <input id="e-vio" type="text" placeholder="نوع المخالفة">
+        </div>
+        <div class="field">
+          <label>الجزاء</label>
+          <input id="e-pen" type="text" placeholder="نوع الجزاء">
+        </div>
+        <div class="field full">
+          <label>ملاحظة</label>
+          <textarea id="e-note" placeholder="أي ملاحظات إضافية..."></textarea>
+        </div>
+        <div class="field">
+          <label>القيمة الكلية (ريال)</label>
+          <input id="e-val" type="number" min="0" placeholder="مثال: 5000">
+        </div>
+        <div class="field">
+          <label>الحسم الشهري (ريال)</label>
+          <input id="e-monthly" type="number" min="0" placeholder="مثال: 1000">
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-cancel" onclick="closeEdit()">إلغاء</button>
+      <button class="btn-save" onclick="updateEmployee()">حفظ التعديلات</button>
+    </div>
+  </div>
+</div>
+
 <!-- HISTORY MODAL -->
 <div class="overlay" id="modal-hist" onclick="if(event.target===this)closeHist()">
   <div class="modal">
@@ -917,13 +981,9 @@ function currentPaid(e){
   return mi >= 0 && e.payments && e.payments[mi];
 }
 
-function load(){
-  try{ employees = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e){ employees = []; }
-}
+// load() handled by Firebase below
 
-function persist(){
-  try{ localStorage.setItem(KEY, JSON.stringify(employees)); } catch(e){}
-}
+// persist() handled by Firebase below
 
 function filtered(){
   const q = (document.getElementById('search-inp')?.value || '').trim().toLowerCase();
@@ -1011,6 +1071,11 @@ function renderTable(){
               <circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2.5"/>
             </svg>
           </button>
+          <button class="icon-btn edit" onclick="openEdit(${globalIdx})" title="تعديل">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M13.5 3.5a2.121 2.121 0 013 3L7 16l-4 1 1-4L13.5 3.5z"/>
+            </svg>
+          </button>
           <button class="icon-btn del" onclick="deleteEmp(${globalIdx})" title="حذف">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
               <path d="M5 6h10l-1 10H6L5 6z"/><path d="M3 6h14M8 6V4h4v2"/>
@@ -1036,18 +1101,7 @@ function updateStats(){
   document.getElementById('count-badge').textContent = filtered().length;
 }
 
-function togglePay(i){
-  const mi = getMonthIdx();
-  if(mi < 0){ notify('الأقساط تبدأ من يونيو 2026', 'error'); return; }
-  if(isDone(employees[i])){ return; }
-  if(!employees[i].payments) employees[i].payments = {};
-  const prev = employees[i].payments[mi];
-  employees[i].payments[mi] = !prev;
-  persist();
-  const amt = (employees[i].monthly || 1000).toLocaleString();
-  notify(prev ? 'تم التراجع عن الخصم' : `تم تسجيل خصم ${amt} ريال ✓`, prev ? 'error' : 'success');
-  renderTable();
-}
+// togglePay() handled by Firebase below
 
 function openModal(){
   ['f-id','f-name','f-vio','f-pen','f-note','f-val','f-monthly'].forEach(id => document.getElementById(id).value='');
@@ -1057,34 +1111,9 @@ function openModal(){
 
 function closeModal(){ document.getElementById('modal-add').classList.remove('open'); }
 
-function saveEmployee(){
-  const empId = document.getElementById('f-id').value.trim();
-  const name  = document.getElementById('f-name').value.trim();
-  const vio   = document.getElementById('f-vio').value.trim();
-  const pen   = document.getElementById('f-pen').value.trim();
-  const note  = document.getElementById('f-note').value.trim();
-  const val     = parseFloat(document.getElementById('f-val').value) || 0;
-  const monthly = parseFloat(document.getElementById('f-monthly').value) || 0;
+// saveEmployee() handled by Firebase below
 
-  if(!name){ notify('اسم الموظف مطلوب', 'error'); return; }
-  if(val <= 0){ notify('القيمة يجب أن تكون أكبر من صفر', 'error'); return; }
-  if(monthly <= 0){ notify('الحسم الشهري يجب أن يكون أكبر من صفر', 'error'); return; }
-  if(monthly > val){ notify('الحسم الشهري لا يمكن أن يتجاوز القيمة الكلية', 'error'); return; }
-
-  employees.push({ empId, name, violation: vio, penalty: pen, note, value: val, monthly, payments: {} });
-  persist();
-  closeModal();
-  notify('تمت إضافة الموظف بنجاح', 'success');
-  renderTable();
-}
-
-function deleteEmp(i){
-  if(!confirm('هل تريد حذف هذا الموظف وجميع بياناته؟')) return;
-  employees.splice(i, 1);
-  persist();
-  notify('تم حذف الموظف', 'error');
-  renderTable();
-}
+// deleteEmp() handled by Firebase below
 
 function showHist(i){
   const e = employees[i];
@@ -1116,6 +1145,98 @@ function notify(msg, type='success'){
   el.innerHTML = `<div class="notif-dot"></div><span>${msg}</span>`;
   document.body.appendChild(el);
   setTimeout(()=>el.remove(), 2800);
+}
+
+// ── تعديل موظف ──
+let editIdx = null;
+
+function openEdit(i){
+  editIdx = i;
+  const e = employees[i];
+  document.getElementById('e-id').value      = e.empId      || '';
+  document.getElementById('e-name').value    = e.name       || '';
+  document.getElementById('e-vio').value     = e.violation  || '';
+  document.getElementById('e-pen').value     = e.penalty    || '';
+  document.getElementById('e-note').value    = e.note       || '';
+  document.getElementById('e-val').value     = e.value      || '';
+  document.getElementById('e-monthly').value = e.monthly    || '';
+  document.getElementById('modal-edit').classList.add('open');
+}
+
+function closeEdit(){ document.getElementById('modal-edit').classList.remove('open'); editIdx = null; }
+
+function updateEmployee(){
+  if(editIdx === null) return;
+  const emp     = employees[editIdx];
+  const empId   = document.getElementById('e-id').value.trim();
+  const name    = document.getElementById('e-name').value.trim();
+  const vio     = document.getElementById('e-vio').value.trim();
+  const pen     = document.getElementById('e-pen').value.trim();
+  const note    = document.getElementById('e-note').value.trim();
+  const val     = parseFloat(document.getElementById('e-val').value) || 0;
+  const monthly = parseFloat(document.getElementById('e-monthly').value) || 0;
+
+  if(!name){ notify('اسم الموظف مطلوب', 'error'); return; }
+  if(val <= 0){ notify('القيمة يجب أن تكون أكبر من صفر', 'error'); return; }
+  if(monthly <= 0){ notify('الحسم الشهري يجب أن يكون أكبر من صفر', 'error'); return; }
+  if(monthly > val){ notify('الحسم الشهري لا يمكن أن يتجاوز القيمة الكلية', 'error'); return; }
+
+  employees[editIdx] = { ...emp, empId, name, violation: vio, penalty: pen, note, value: val, monthly };
+  persist();
+  closeEdit();
+  notify('تم حفظ التعديلات بنجاح', 'success');
+  renderTable();
+}
+
+function load(){
+  try{ employees = JSON.parse(localStorage.getItem('deductions_hr_v1') || '[]'); } catch(e){ employees = []; }
+}
+
+function persist(){
+  try{ localStorage.setItem('deductions_hr_v1', JSON.stringify(employees)); } catch(e){}
+}
+
+function deleteEmp(i){
+  if(!confirm('هل تريد حذف هذا الموظف وجميع بياناته؟')) return;
+  employees.splice(i, 1);
+  persist();
+  notify('تم حذف الموظف', 'error');
+  renderTable();
+}
+
+function saveEmployee(){
+  const empId   = document.getElementById('f-id').value.trim();
+  const name    = document.getElementById('f-name').value.trim();
+  const vio     = document.getElementById('f-vio').value.trim();
+  const pen     = document.getElementById('f-pen').value.trim();
+  const note    = document.getElementById('f-note').value.trim();
+  const val     = parseFloat(document.getElementById('f-val').value) || 0;
+  const monthly = parseFloat(document.getElementById('f-monthly').value) || 0;
+
+  if(!name){ notify('اسم الموظف مطلوب', 'error'); return; }
+  if(val <= 0){ notify('القيمة يجب أن تكون أكبر من صفر', 'error'); return; }
+  if(monthly <= 0){ notify('الحسم الشهري يجب أن يكون أكبر من صفر', 'error'); return; }
+  if(monthly > val){ notify('الحسم الشهري لا يمكن أن يتجاوز القيمة الكلية', 'error'); return; }
+
+  employees.push({ empId, name, violation: vio, penalty: pen, note, value: val, monthly, payments: {} });
+  persist();
+  closeModal();
+  notify('تمت إضافة الموظف بنجاح', 'success');
+  renderTable();
+}
+
+function togglePay(i){
+  const mi = getMonthIdx();
+  if(mi < 0){ notify('الأقساط تبدأ من يونيو 2026', 'error'); return; }
+  const emp = employees[i];
+  if(isDone(emp)) return;
+  if(!emp.payments) emp.payments = {};
+  const prev = emp.payments[mi];
+  const amt  = (emp.monthly || 1000).toLocaleString();
+  emp.payments[mi] = !prev;
+  persist();
+  notify(prev ? 'تم التراجع عن الخصم' : `تم تسجيل خصم ${amt} ريال ✓`, prev ? 'error' : 'success');
+  renderTable();
 }
 
 // Init
